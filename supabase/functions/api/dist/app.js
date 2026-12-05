@@ -492,7 +492,7 @@ var CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-ingest-key, x-tick-key",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
-var json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS, ...extra } });
+var json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store", ...CORS, ...extra } });
 var need = (u) => u ?? fail(401, "Sign in to continue.");
 var needStaff = (u) => STAFF.includes(need(u).role) ? u : fail(403, "This action needs an official or analyst account.");
 var needOfficial = (u) => OFFICIALS.includes(need(u).role) ? u : fail(403, "Only officials can verify reports or issue alerts.");
@@ -1075,7 +1075,9 @@ async function handle(req) {
       const m = path.match(r.re);
       if (!m) continue;
       const out = await r.fn({ req, url, m, token, user });
-      return out instanceof Response ? out : json(out);
+      const res = out instanceof Response ? out : json(out);
+      res.headers.set("Cache-Control", "private, no-store");
+      return res;
     }
     return json({ detail: "Not found." }, 404);
   } catch (e) {

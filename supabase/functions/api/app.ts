@@ -41,7 +41,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS, ...extra } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store", ...CORS, ...extra } });
 
 type Profile = { id: string; name: string; email: string; role: string; credibility: number; created_at: string };
 type Ctx = { req: Request; url: URL; m: RegExpMatchArray; token: string | null; user: () => Promise<Profile | null> };
@@ -594,7 +594,10 @@ async function handle(req: Request): Promise<Response> {
       const m = path.match(r.re);
       if (!m) continue;
       const out = await r.fn({ req, url, m, token, user });
-      return out instanceof Response ? out : json(out);
+      const res = out instanceof Response ? out : json(out);
+      // Responses can depend on who is signed in: never let a CDN or shared cache keep them.
+      res.headers.set("Cache-Control", "private, no-store");
+      return res;
     }
     return json({ detail: "Not found." }, 404);
   } catch (e) {
