@@ -7,7 +7,7 @@ Citizens report coastal hazards (high waves, storm surge, swell surge/Kallakkada
 
 ## Live demo
 
-- **Site:** deployed on Vercel (see the repository's *About* panel for the URL)
+- **Site:** https://oceanwatch-cmrit.vercel.app
 - **Backend:** Supabase (Postgres, Auth, Storage, Edge Functions, pg_cron), region ap-south-1 (Mumbai)
 - **Demo accounts** (password `demo1234`): `citizen@demo.in`, `official@demo.in`, `analyst@demo.in`
 
