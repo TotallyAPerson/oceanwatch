@@ -263,6 +263,11 @@
     hotspots: L.layerGroup().addTo(map),
     alerts: L.layerGroup().addTo(map),
   };
+  // leaflet-heat throws if it redraws while the map is hidden (another tab is showing).
+  if (layers.heat._redraw) {
+    const redraw = layers.heat._redraw;
+    layers.heat._redraw = function () { if (this._map && this._map.getSize().x > 0) redraw.call(this); };
+  }
 
   function renderLegend() {
     $("#legend").innerHTML = Object.entries(state.meta.hazard_types)
