@@ -487,16 +487,22 @@
     } catch { return file; }
   }
 
-  $("#media").addEventListener("change", async (e) => {
+  // Photos are resized before upload. Keep the promise so a quick "Send" waits for it
+  // instead of sending the report without its photo.
+  state.mediaReady = Promise.resolve();
+  $("#media").addEventListener("change", (e) => {
     const f = e.target.files[0];
     const box = $("#media-preview");
-    if (!f) { state.media = null; box.hidden = true; return; }
-    const isImg = f.type.startsWith("image/");
-    const blob = isImg ? await compressImage(f) : f;
-    const url = URL.createObjectURL(blob);
-    state.media = { blob, name: isImg ? f.name.replace(/\.\w+$/, "") + ".jpg" : f.name, type: blob.type || f.type };
-    box.innerHTML = isImg ? `<img src="${url}" alt="Preview of the attached photo">` : `<video src="${url}" controls muted></video>`;
-    box.hidden = false;
+    state.media = null;
+    if (!f) { box.hidden = true; state.mediaReady = Promise.resolve(); return; }
+    state.mediaReady = (async () => {
+      const isImg = f.type.startsWith("image/");
+      const blob = isImg ? await compressImage(f) : f;
+      const url = URL.createObjectURL(blob);
+      state.media = { blob, name: isImg ? f.name.replace(/\.\w+$/, "") + ".jpg" : f.name, type: blob.type || f.type };
+      box.innerHTML = isImg ? `<img src="${url}" alt="Preview of the attached photo">` : `<video src="${url}" controls muted></video>`;
+      box.hidden = false;
+    })();
   });
 
   function blobToDataUrl(blob) {
@@ -574,6 +580,7 @@
     $("#observed-at").value = localNow();
     $("#media-preview").hidden = true;
     state.media = null;
+    state.mediaReady = Promise.resolve();
     renderHazardTiles();
     renderSeverity();
   }
@@ -587,6 +594,7 @@
     if (!hazard) problems.push("choose what you are seeing");
     if (!state.pick) problems.push("set the location on the map");
     if (problems.length) { err.textContent = `To send the report, ${problems.join(" and ")}.`; err.hidden = false; return; }
+    await state.mediaReady;
 
     const observed = $("#observed-at").value;
     const fields = {
