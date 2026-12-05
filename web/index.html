@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OceanWatch</title>
+  <meta name="description" content="Crowdsourced ocean hazard reporting and social media analytics for India's coast. Interactive demo.">
+  <meta name="theme-color" content="#123049">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23123049'/%3E%3Cpath d='M4 19c4 0 4-4 8-4s4 4 8 4 4-4 8-4' stroke='%23F0C33C' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="#map" data-view="map">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 23c4.5 0 4.5-5 9-5s4.5 5 9 5 4.5-5 9-5" stroke="var(--signal-yellow)" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M20 3v6M20 31v6M3 20h4M33 20h4" stroke="currentColor" stroke-width="2"/></svg>
+      <span>OceanWatch</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#map" data-view="map">Situation map</a>
+      <a href="#report" data-view="report">Report a hazard</a>
+      <a href="#social" data-view="social">Social signals</a>
+      <a href="#review" data-view="review" class="staff-only" hidden>Review <span class="count" id="review-count"></span></a>
+    </nav>
+    <div class="session">
+      <span id="net-status" class="net" hidden></span>
+      <span id="who" class="who" hidden></span>
+      <button id="demo-btn" class="btn btn-signal" type="button" aria-controls="demo-panel" aria-expanded="false">Demo guide</button>
+      <button id="auth-btn" class="btn btn-quiet" type="button">Sign in</button>
+    </div>
+  </header>
+
+  <div id="alert-band" class="alert-band" hidden aria-live="polite"></div>
+
+  <main id="main">
+    <!-- ======================================================== SITUATION MAP -->
+    <section id="view-map" class="view" data-view="map">
+      <div class="map-wrap">
+        <div id="situation-map" role="region" aria-label="Map of reports, social signals, hotspots and alerts"></div>
+        <form class="map-controls" id="layer-controls">
+          <label class="field-inline">Map
+            <select id="basemap" aria-label="Base map">
+              <option value="chart" selected>Coast chart</option>
+              <option value="street">Street map</option>
+            </select>
+          </label>
+          <label class="field-inline">Last
+            <select id="hours" aria-label="Time window">
+              <option value="6">6 hours</option>
+              <option value="24" selected>24 hours</option>
+              <option value="48">48 hours</option>
+              <option value="168">7 days</option>
+            </select>
+          </label>
+          <details id="layer-details" open>
+          <summary>Layers</summary>
+          <fieldset>
+            <legend class="sr-only">Map layers</legend>
+            <label><input type="checkbox" name="reports" checked> Citizen reports</label>
+            <label><input type="checkbox" name="posts"> Social posts</label>
+            <label><input type="checkbox" name="heat" checked> Heat</label>
+            <label><input type="checkbox" name="hotspots" checked> Hotspots</label>
+            <label><input type="checkbox" name="alerts" checked> Alerts</label>
+          </fieldset>
+          </details>
+        </form>
+        <div class="legend" id="legend" aria-label="Hazard colours"></div>
+      </div>
+
+      <aside class="situation" aria-label="Situation summary">
+        <dl class="kpis" id="kpis">
+          <div><dt>Reports</dt><dd>–</dd></div>
+          <div><dt>Verified</dt><dd>–</dd></div>
+          <div><dt>Relevant posts</dt><dd>–</dd></div>
+          <div><dt>Possible rumours</dt><dd>–</dd></div>
+        </dl>
+
+        <section>
+          <h2>Active alerts</h2>
+          <ol class="rows" id="alert-list"></ol>
+        </section>
+        <section>
+          <h2>Hotspots <small id="hotspot-note"></small></h2>
+          <ol class="rows" id="hotspot-list"></ol>
+        </section>
+        <section>
+          <h2>Latest reports</h2>
+          <ol class="rows" id="report-list"></ol>
+        </section>
+      </aside>
+    </section>
+
+    <!-- ======================================================== REPORT -->
+    <section id="view-report" class="view" data-view="report" hidden>
+      <div class="report-layout">
+        <form id="report-form" class="report-form" novalidate>
+          <div class="form-head">
+            <h1 data-i18n="title">Report a hazard</h1>
+            <div class="lang-switch" role="group" aria-label="Form language">
+              <button type="button" data-lang="en" aria-pressed="true">English</button>
+              <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
+              <button type="button" data-lang="ta" aria-pressed="false">தமிழ்</button>
+            </div>
+          </div>
+
+          <fieldset>
+            <legend data-i18n="what">What are you seeing?</legend>
+            <div class="hazard-grid" id="hazard-grid"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend data-i18n="severity">How serious is it?</legend>
+            <div class="severity">
+              <input type="range" id="severity" name="severity" min="1" max="5" value="3" aria-describedby="severity-label">
+              <output id="severity-label" for="severity"></output>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend data-i18n="where">Where?</legend>
+            <p class="hint" data-i18n="tapmap">Tap the map to set the location</p>
+            <div id="pick-map" class="pick-map"></div>
+            <div class="loc-row">
+              <button type="button" class="btn btn-quiet" id="geo-btn" data-i18n="geo">Use my location</button>
+              <span id="loc-readout" class="loc-readout">No location set</span>
+            </div>
+          </fieldset>
+
+          <label class="field">
+            <span data-i18n="when">When did you see it?</span>
+            <input type="datetime-local" id="observed-at">
+          </label>
+
+          <label class="field">
+            <span data-i18n="describe">Describe what you see</span>
+            <textarea id="description" rows="4" maxlength="2000"></textarea>
+          </label>
+
+          <label class="field">
+            <span data-i18n="media">Add a photo or video</span>
+            <input type="file" id="media" accept="image/*,video/*" capture="environment">
+          </label>
+          <div id="media-preview" class="media-preview" hidden></div>
+
+          <p id="report-error" class="form-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-wide" data-i18n="send">Send report</button>
+          <p class="hint" id="queue-note" hidden></p>
+        </form>
+
+        <aside class="my-reports">
+          <h2>Your reports</h2>
+          <p class="hint" id="my-reports-hint">Sign in to see the reports you have sent and their review status.</p>
+          <ol class="rows" id="my-reports"></ol>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================================================== SOCIAL -->
+    <section id="view-social" class="view" data-view="social" hidden>
+      <div class="social-head">
+        <h1>Social signals</h1>
+        <form class="filters" id="social-filters">
+          <label class="field-inline">Hazard <select id="social-hazard"><option value="">All hazards</option></select></label>
+          <label class="field-inline">Last
+            <select id="social-hours"><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="social-rumours"> Possible rumours only</label>
+        </form>
+      </div>
+
+      <div class="social-grid">
+        <div class="chart-block wide"><h2>Mentions per hour</h2><div class="chart-box"><canvas id="chart-timeline"></canvas></div></div>
+        <div class="chart-block"><h2>By hazard</h2><div class="chart-box"><canvas id="chart-hazard"></canvas></div></div>
+        <div class="chart-block"><h2>Tone</h2><div class="chart-box"><canvas id="chart-sentiment"></canvas></div></div>
+        <div class="chart-block"><h2>Languages</h2><div class="chart-box"><canvas id="chart-lang"></canvas></div></div>
+        <div class="chart-block"><h2>Trending terms</h2><ul class="chips" id="keywords"></ul></div>
+      </div>
+
+      <div class="social-lower">
+        <section class="feed-wrap">
+          <h2>Feed <small id="feed-count"></small></h2>
+          <ol class="feed" id="feed"></ol>
+        </section>
+        <section class="analyser">
+          <h2>Check a post</h2>
+          <p class="hint">Paste any post in English, Hindi, Tamil, Malayalam, Bengali, Telugu, Kannada or Odia to see how the pipeline reads it.</p>
+          <form id="analyse-form">
+            <textarea id="analyse-text" rows="4">Huge waves at Marine Drive Mumbai, water on the road!! Stay away</textarea>
+            <button class="btn btn-primary" type="submit">Analyse post</button>
+          </form>
+          <dl id="analyse-out" class="analyse-out" hidden></dl>
+        </section>
+      </div>
+    </section>
+
+    <!-- ======================================================== REVIEW -->
+    <section id="view-review" class="view" data-view="review" hidden>
+      <div class="review-layout">
+        <section>
+          <div class="section-head">
+            <h1>Reports waiting for review</h1>
+            <span class="hint" id="review-role-hint"></span>
+          </div>
+          <ol class="queue" id="queue"></ol>
+        </section>
+
+        <aside class="review-side">
+          <section>
+            <h2>Draft alerts</h2>
+            <p class="hint">Drafted automatically from hotspots. Issue to publish them to the public map.</p>
+            <ol class="rows" id="draft-alerts"></ol>
+          </section>
+
+          <section>
+            <h2>New alert</h2>
+            <form id="alert-form" class="stack">
+              <label class="field"><span>Hazard</span><select id="alert-hazard"></select></label>
+              <label class="field"><span>Level</span>
+                <select id="alert-level"><option value="watch">Watch</option><option value="warning">Warning</option><option value="alert">Alert</option></select>
+              </label>
+              <label class="field"><span>Area centred on</span><select id="alert-place"></select></label>
+              <label class="field"><span>Radius (km)</span><input type="number" id="alert-radius" value="40" min="5" max="500"></label>
+              <label class="field"><span>Title</span><input id="alert-title" maxlength="140" required></label>
+              <label class="field"><span>Message to the public</span><textarea id="alert-message" rows="3" maxlength="1000" required></textarea></label>
+              <label class="check"><input type="checkbox" id="alert-issue"> Issue immediately</label>
+              <button class="btn btn-primary" type="submit">Save alert</button>
+            </form>
+          </section>
+
+          <section>
+            <h2>Data</h2>
+            <div class="stack">
+              <button class="btn btn-quiet" type="button" data-export="csv">Download reports (CSV)</button>
+              <button class="btn btn-quiet" type="button" data-export="geojson">Download reports (GeoJSON)</button>
+              <button class="btn btn-quiet" type="button" id="simulate-btn">Add 25 simulated posts</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="auth-dialog" class="auth-dialog">
+    <form id="auth-form">
+      <h2 id="auth-title">Sign in</h2>
+      <label class="field" id="name-field" hidden><span>Full name</span><input id="auth-name" autocomplete="name"></label>
+      <label class="field"><span>Email</span><input id="auth-email" type="email" autocomplete="email" required></label>
+      <label class="field"><span>Password</span><input id="auth-password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <p class="form-error" id="auth-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="btn btn-primary" id="auth-submit" type="submit">Sign in</button>
+        <button class="btn btn-quiet" id="auth-cancel" type="button">Cancel</button>
+      </div>
+      <p class="hint"><button type="button" class="link" id="auth-toggle">New here? Create an account</button></p>
+      <div class="demo-accounts">
+        <p class="hint">Demo accounts (password <code>demo1234</code>):</p>
+        <div class="stack-row">
+          <button type="button" class="btn btn-small" data-demo="citizen@demo.in">Citizen</button>
+          <button type="button" class="btn btn-small" data-demo="official@demo.in">Official</button>
+          <button type="button" class="btn btn-small" data-demo="analyst@demo.in">Analyst</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <aside id="demo-panel" class="demo-panel" aria-labelledby="demo-title" hidden>
+    <div class="demo-head">
+      <h2 id="demo-title">Demo guide</h2>
+      <button class="btn btn-quiet btn-small" type="button" id="demo-close">Close</button>
+    </div>
+    <p class="hint">Live demo: reports, posts and alerts are stored in Supabase and shared by everyone who opens this page. A simulated social media feed adds new posts every two minutes.</p>
+
+    <section>
+      <h3>Act as</h3>
+      <div class="role-switch" role="group" aria-label="Switch demo account">
+        <button type="button" data-role-email="citizen@demo.in">Citizen</button>
+        <button type="button" data-role-email="official@demo.in">Official</button>
+        <button type="button" data-role-email="analyst@demo.in">Analyst</button>
+      </div>
+      <p class="hint" id="demo-who">Not signed in. Anyone can view the map; reporting needs an account.</p>
+    </section>
+
+    <section>
+      <h3>Walk through the features</h3>
+      <ol class="steps">
+        <li data-step="report">
+          <strong>Send a citizen report</strong>
+          <p>Choose a hazard, tap the map, attach a photo. Try the Hindi or Tamil form.</p>
+          <button class="btn btn-small" type="button" data-demo-go="report">Open the report form</button>
+        </li>
+        <li data-step="offline">
+          <strong>Report without a connection</strong>
+          <p>Switch the connection off, send a report, then switch it back on and watch it sync.</p>
+          <label class="switch"><input type="checkbox" id="demo-offline"><span>No connection</span></label>
+        </li>
+        <li data-step="scenario">
+          <strong>Trigger a hazard event</strong>
+          <p>Adds a burst of social posts and citizen reports. Watch a hotspot form and an alert get drafted.</p>
+          <div class="stack-row" id="scenario-buttons"></div>
+        </li>
+        <li data-step="issue">
+          <strong>Verify reports and issue an alert</strong>
+          <p>As the official, verify reports and issue a drafted alert to the public map.</p>
+          <button class="btn btn-small" type="button" id="demo-review">Open the review queue</button>
+        </li>
+        <li data-step="rumours">
+          <strong>Spot rumours on social media</strong>
+          <p>See which posts the pipeline flags as possible misinformation.</p>
+          <button class="btn btn-small" type="button" id="demo-rumours">Show possible rumours</button>
+        </li>
+      </ol>
+    </section>
+
+    <section>
+      <button class="btn btn-quiet btn-small" type="button" id="demo-reset">Reset demo data</button>
+      <p class="hint">Officials and analysts can reset the shared data to a fresh sample set.</p>
+    </section>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/vendor/leaflet/leaflet-heat.js"></script>
+  <script src="/static/vendor/basemap-india.js"></script>
+  <script src="/static/vendor/chart.umd.js"></script>
+  <script src="/static/client.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
