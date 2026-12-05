@@ -294,7 +294,7 @@
       const [reports, hotspots, alerts, stats, heat, posts] = await Promise.all([
         api(`/api/reports?hours=${h}`),
         api(`/api/hotspots?hours=${Math.min(h, 168)}`),
-        api("/api/alerts"),
+        api("/api/alerts?status=active"),
         api(`/api/stats?hours=${Math.min(h, 168)}`),
         api(`/api/heatmap?hours=${Math.min(h, 168)}`),
         wantPosts ? api(`/api/social/posts?hours=${h}&limit=1500`) : Promise.resolve([]),
